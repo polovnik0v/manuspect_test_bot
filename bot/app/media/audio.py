@@ -48,3 +48,40 @@ async def transcribe_voice(bot: Bot, file_id: str) -> str:
     wav_path.unlink(missing_ok=True)
 
     return text.strip()
+
+async def transcribe_file(path: Path) -> str:
+    """
+    Универсальная транскрипция аудио-файла с диска.
+    Конвертирует в WAV 16kHz mono (если нужно) и прогоняет faster-whisper.
+    """
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+    except Exception:
+        return ""
+
+    src = Path(path)
+    work = TEMP_DIR / f"{uuid.uuid4().hex}"
+    work_ogg = work.with_suffix(".ogg")
+    work_wav = work.with_suffix(".wav")
+
+    # если уже wav 16k mono — конвертация не нужна; но безопасно приведём форматом всегда
+    # скопируем в .ogg, чтобы не портить исходник
+    if src.suffix.lower() in {".ogg", ".oga", ".opus"}:
+        work_ogg = src
+    else:
+        work_ogg.write_bytes(src.read_bytes())
+
+    await _run_ffmpeg_to_wav(work_ogg, work_wav)
+
+    model = WhisperModel("base", device="cpu", compute_type="int8")
+    segments, _ = model.transcribe(str(work_wav), language="ru", beam_size=5)
+    text = " ".join(seg.text.strip() for seg in segments if seg.text.strip())
+
+    for p in (work_ogg, work_wav):
+        try:
+            if p != src:
+                p.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    return text.strip()

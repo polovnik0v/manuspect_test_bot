@@ -17,6 +17,7 @@ _llm = ChatMistralAI(
     model=CFG.MODEL,
     temperature=0.3,
     max_tokens=CFG.MAX_OUTPUT_TOKENS,
+    # response_format={"type": "json_object"},
 )
 
 async def answer_text(state: GraphState) -> GraphState:

@@ -1,5 +1,6 @@
 from typing import Optional
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -19,6 +20,10 @@ class Settings(BaseSettings):
     MODEL_CONTEXT_TOKENS: int = 65536
     MAX_OUTPUT_TOKENS: int = 512   
     HISTORY_CHAR_FALLBACK_LIMIT: int = 65536
+
+    TG_API_ID: Optional[int] = Field(default=None, alias="TG_API_ID")
+    TG_API_HASH: Optional[str] = Field(default=None, alias="TG_API_HASH")
+    TG_USERBOT_SESSION: str = Field(default="userbot.session", alias="TG_USERBOT_SESSION")
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
