@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     TG_API_ID: Optional[int] = Field(default=None, alias="TG_API_ID")
     TG_API_HASH: Optional[str] = Field(default=None, alias="TG_API_HASH")
     TG_USERBOT_SESSION: str = Field(default="userbot.session", alias="TG_USERBOT_SESSION")
+
+    HTTP_ALLOWED_HOSTS: List[str] = Field(
+        default_factory=lambda: ["manuspect.ru"]
+    )
+
+    OPENAI_API_KEY: Optional[str] = None
+    OPENAI_BASE_URL: Optional[str] = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

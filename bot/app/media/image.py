@@ -110,25 +110,3 @@ def _ocr_easyocr(path: Path, languages: list[str]) -> str:
     except Exception:
         logging.exception("EasyOCR failed")
         return ""
-
-
-def ocr_image(image_path: Path, lang: Optional[str] = None) -> str:
-    # предобработка
-    prep = _preprocess_for_ocr(image_path)
-
-    # Tesseract
-    use_lang = (lang or getattr(CFG, "TESSERACT_LANG", "eng"))
-    text = _ocr_tesseract(prep, use_lang)
-
-    # EasyOCR
-    if not text:
-        langs = []
-        if "rus" in use_lang:
-            langs.append("ru")
-        if "eng" in use_lang:
-            langs.append("en")
-        if not langs:
-            langs = ["en"]
-        text = _ocr_easyocr(image_path, langs)
-
-    return text or ""

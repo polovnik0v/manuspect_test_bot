@@ -4,13 +4,20 @@ from pyrogram.types import Message
 from pyrogram.enums import ChatType
 from pathlib import Path
 from bot.app.llm.prompts import IMAGE_PROMPT_PREFIX, AUDIO_PROMPT_PREFIX
-from bot.app.media.image import ocr_image
+# from bot.app.media.image import ocr_image
 
 from bot.app.config import CFG
 from bot.app.insights import save_insights_from_text
 from bot.app.llm.graph import generate_answer_from_plaintext
 from bot.app.llm.vlm import describe_image_with_vlm
 from bot.app.media.audio import transcribe_file
+
+import json
+from pyrogram import filters
+from pyrogram.types import Message
+from bot.app.integrations.manuspect import get_element
+
+# from bot.app.net.http_client import HostNotAllowed
 
 logging.basicConfig(level=getattr(logging, CFG.LOG_LEVEL.upper(), logging.INFO),
                     format="%(asctime)s %(levelname)s %(name)s — %(message)s")
@@ -21,17 +28,36 @@ if not CFG.TG_API_ID or not CFG.TG_API_HASH:
 app = Client("userbot", api_id=int(CFG.TG_API_ID), api_hash=CFG.TG_API_HASH, workdir=".")
 
 
-@app.on_message(filters.private & filters.text) 
-async def on_text(_, m):
-    try:
-        # сохраняем инсайт из текста
-        save_insights_from_text(str(m.chat.id), m.text or "")
-        ans = await generate_answer_from_plaintext(str(m.chat.id), m.text or "")
-        await m.reply_text(ans)
+# @app.on_message(filters.private & filters.text) 
+# async def on_text(_, m):
+#     try:
+#         # сохраняем инсайт из текста
+#         save_insights_from_text(str(m.chat.id), m.text or "")
+#         ans = await generate_answer_from_plaintext(str(m.chat.id), m.text or "")
+#         await m.reply_text(ans)
         
-    except Exception:
-        logging.exception("on_text failed")
-        await m.reply_text("Не смог ответить сейчас.")
+#     except Exception:
+#         logging.exception("on_text failed")
+#         await m.reply_text("Не смог ответить сейчас.")
+
+@app.on_message(filters.text & filters.private)
+async def on_text(client, m: Message):
+    text = (m.text or "").strip().lower()
+
+    if text in ("за работу", "работать", "в бой"):
+        await m.reply_text("запрос к Manuspect API...", quote=True)
+        res = await get_element(1)
+        if "body" in res:
+            # если слишком длинный, обрежем
+            if len(body) > 1500:
+                body = body[:1500] + "…"
+            await m.reply_text(f"Ответ от API:\n```\n{body}\n```", quote=True)
+        else:
+            await m.reply_text(f"Ошибка: {res}", quote=True)
+        return
+
+    ans = await generate_answer_from_plaintext(str(m.chat.id), m.text or "")
+    await m.reply_text(ans)
 
 
 TRIGGER_PREFIX = "!"  # префикс
@@ -78,7 +104,7 @@ async def on_image_private(client: Client, msg: Message):
             question += f"\nВопрос/контекст от пользователя: {caption}"
 
         vlm_answer = describe_image_with_vlm(img_path, question)
-        # сохраняем инсайты из текста ответа
+        # инсайты из текста ответа
         save_insights_from_text(str(msg.chat.id), vlm_answer)
         save_insights_from_text(str(msg.chat.id), caption or "")
 
@@ -219,5 +245,29 @@ async def on_audio_group(client: Client, msg: Message):
         logging.exception("userbot audio handler (group) failed")
         await msg.reply_text("Не смог обработать аудио.", quote=True)
 
+# @app.on_message(filters.private & filters.text & filters.regex(r"^!manu_task\s+(.+)$"))
+# async def cmd_manu_task(_, m: Message):
+#     """
+#     Пример:
+#     !manu_task {"title":"Сверстать бриф","description":"сделать до пятницы","priority":"high"}
+#     """
+#     try:
+#         body_str = m.matches[0].group(1).strip()
+#         payload = json.loads(body_str)
+#     except Exception:
+#         await m.reply_text("Нужно передать валидный JSON: `!manu_task { ... }`", quote=True)
+#         return
+
+#     try:
+#         res = await manuspect_post_task(payload)
+#         # Красиво покажем кусок ответа
+#         pretty = json.dumps(res.get("data"), ensure_ascii=False, indent=2)
+#         if len(pretty) > 1500:
+#             pretty = pretty[:1500] + "…"
+#         await m.reply_text(f"✅ Отправил в Manuspect\n```json\n{pretty}\n```", quote=True)
+#     except HostNotAllowed:
+#         await m.reply_text("⛔ manuspect.ru не в HTTP_ALLOWED_HOSTS. Добавь и перезапусти.", quote=True)
+#     except Exception as e:
+#         await m.reply_text(f"❌ Ошибка вызова: {e}", quote=True)
 
 app.run()
